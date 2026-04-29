@@ -81,6 +81,19 @@ class DBManager:
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             """)
 
+            # 用户画像表
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS user_profiles (
+                    user_id VARCHAR(100) PRIMARY KEY,
+                    user_name VARCHAR(100),
+                    city VARCHAR(50),
+                    province VARCHAR(50),
+                    department VARCHAR(100),
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            """)
+
             # 提示词变量表
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS prompt_variables (
@@ -322,6 +335,43 @@ class DBManager:
         except Exception as e:
             logger.error(f"获取对话历史失败 [user_id={user_id}]: {e}")
             return []
+
+    # ==================== User Profiles ====================
+
+    def get_user_profile(self, user_id):
+        """获取用户画像"""
+        if not user_id:
+            return None
+        try:
+            self._ensure_conn()
+            cursor = self.conn.cursor(pymysql.cursors.DictCursor)
+            cursor.execute("SELECT * FROM user_profiles WHERE user_id = %s", (user_id,))
+            return cursor.fetchone()
+        except Exception as e:
+            logger.error(f"获取用户画像失败 [user_id={user_id}]: {e}")
+            return None
+
+    def save_user_profile(self, user_id, **kwargs):
+        """保存/更新用户画像（upsert），只更新传入的字段"""
+        if not user_id or not kwargs:
+            return
+        try:
+            self._ensure_conn()
+            cursor = self.conn.cursor()
+            kwargs['user_id'] = user_id
+            cols = ', '.join(kwargs.keys())
+            placeholders = ', '.join(['%s'] * len(kwargs))
+            update_clause = ', '.join(
+                f"{k} = VALUES({k})" for k in kwargs if k != 'user_id'
+            )
+            cursor.execute(
+                f"INSERT INTO user_profiles ({cols}) VALUES ({placeholders}) "
+                f"ON DUPLICATE KEY UPDATE {update_clause}",
+                list(kwargs.values())
+            )
+            self.conn.commit()
+        except Exception as e:
+            logger.error(f"保存用户画像失败 [user_id={user_id}]: {e}")
 
     # ==================== Prompt Variables ====================
 

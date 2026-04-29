@@ -22,6 +22,11 @@ class MessageHandler:
 
             logger.info(f"收到消息: {msg['senderNick']} - {msg['text']}")
 
+            # 自动更新用户画像中的姓名
+            if msg.get('senderId'):
+                self.db.save_user_profile(
+                    msg['senderId'], user_name=msg.get('senderNick', ''))
+
             # 路由分类 + Agent 回复（带用户上下文记忆）
             intent_id, intent_name, reply = self.agent_manager.get_reply(
                 msg['text'], user_id=msg['senderId'])

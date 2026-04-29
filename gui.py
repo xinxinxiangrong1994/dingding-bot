@@ -175,21 +175,23 @@ class DingtalkGUI:
 
         self.conv_tree = ttk.Treeview(
             self.conv_frame,
-            columns=("时间", "用户", "分类", "消息", "回复"),
+            columns=("时间", "用户", "城市", "分类", "消息", "回复"),
             show="headings", yscrollcommand=conv_scroll.set,
         )
         conv_scroll.config(command=self.conv_tree.yview)
 
         self.conv_tree.heading("时间", text="时间")
         self.conv_tree.heading("用户", text="用户")
+        self.conv_tree.heading("城市", text="城市")
         self.conv_tree.heading("分类", text="分类")
         self.conv_tree.heading("消息", text="消息")
         self.conv_tree.heading("回复", text="回复")
         self.conv_tree.column("时间", width=130)
         self.conv_tree.column("用户", width=80)
+        self.conv_tree.column("城市", width=60)
         self.conv_tree.column("分类", width=70)
-        self.conv_tree.column("消息", width=200)
-        self.conv_tree.column("回复", width=250)
+        self.conv_tree.column("消息", width=180)
+        self.conv_tree.column("回复", width=230)
         self.conv_tree.pack(fill="both", expand=True)
 
         # 系统日志（ScrolledText）
@@ -1405,10 +1407,18 @@ class DingtalkGUI:
             self.conv_tree.delete(item)
         try:
             records = self.db.get_conversations(limit=200)
+            # 批量查用户城市信息，避免逐条查询
+            city_cache = {}
             for r in records:
+                uid = r.get('user_id', '')
+                if uid and uid not in city_cache:
+                    profile = self.db.get_user_profile(uid)
+                    city_cache[uid] = profile.get('city', '') if profile else ''
+                city = city_cache.get(uid, '')
                 self.conv_tree.insert("", "end", values=(
                     str(r.get('created_at', '')),
                     r.get('user_name', ''),
+                    city,
                     r.get('category', ''),
                     r.get('message', '')[:80],
                     r.get('reply', '')[:80],
